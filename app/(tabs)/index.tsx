@@ -1,98 +1,126 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from "react";
+import { StyleSheet, Text, View, Button, Dimensions } from "react-native";
+import MapView, { Marker, UrlTile } from "react-native-maps";
+import * as Location from "expo-location";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
 
-export default function HomeScreen() {
+export default function App() {
+  const [location, setLocation] = useState<Coordinates | null>(null);
+
+  const getLocation = async () => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== "granted") {
+      alert("Izin lokasi ditolak!");
+      return;
+    }
+
+    const loc = await Location.getCurrentPositionAsync({});
+    const newCoords = {
+      latitude: loc.coords.latitude,
+      longitude: loc.coords.longitude,
+    };
+    setLocation(newCoords);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
+    <View style={styles.container}>
+      {/* BAGIAN ATAS: PETA (50% layar) */}
+      <View style={styles.mapContainer}>
+        {location ? (
+          <MapView
+            style={styles.map}
+            // Gunakan initialRegion agar peta tidak "mental" balik saat state berubah
+            initialRegion={{
+              latitude: location.latitude,
+              longitude: location.longitude,
+              latitudeDelta: 0.01,
+              longitudeDelta: 0.01,
+            }}
+            onPress={(e) => setLocation(e.nativeEvent.coordinate)}
+          >
+            <UrlTile 
+              urlTemplate="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" 
+              zIndex={-1} 
             />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+            <Marker
+              draggable
+              coordinate={location}
+              onDragEnd={(e) => setLocation(e.nativeEvent.coordinate)}
+            />
+          </MapView>
+        ) : (
+          <View style={styles.center}>
+            <Text>Tekan tombol di bawah untuk ambil lokasi</Text>
+          </View>
+        )}
+      </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {/* BAGIAN BAWAH: INFO & TOMBOL (50% layar) */}
+      <View style={styles.infoContainer}>
+        <View style={styles.card}>
+          <Text style={styles.title}>Data Koordinat</Text>
+          <Text>Latitude: {location ? location.latitude : "-"}</Text>
+          <Text>Longitude: {location ? location.longitude : "-"}</Text>
+          
+          <View style={styles.buttonWrapper}>
+            <Button 
+                title={location ? "Refresh Location" : "Get Geo Location"} 
+                onPress={getLocation} 
+                color="#007AFF"
+            />
+          </View>
+        </View>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1, // Full screen
+    backgroundColor: "#EEE",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  mapContainer: {
+    flex: 1, // Mengambil 50% ruang
+    backgroundColor: "#DDD",
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  map: {
+    ...StyleSheet.absoluteFillObject,
   },
+  infoContainer: {
+    flex: 1, // Mengambil 50% ruang sisa
+    padding: 20,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  card: {
+    backgroundColor: "white",
+    width: "100%",
+    padding: 20,
+    borderRadius: 15,
+    // Shadow agar terlihat terpisah dari background
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 10,
+    textAlign: "center",
+  },
+  buttonWrapper: {
+    marginTop: 20,
+  }
 });
